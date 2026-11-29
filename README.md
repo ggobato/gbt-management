@@ -1,92 +1,155 @@
-
 # GBT Management
 
-Sistema interno de gestão para uma empresa de
-confecção de uniformes corporativos.
+An internal business management system designed for a small B2B uniform manufacturing company.
 
-## Objetivo
+The application aims to centralize customer information, order management, production tracking, deliveries and financial operations, improving operational efficiency and providing visibility into production costs and profitability.
 
-Centralizar informações comerciais, operacionais
-e financeiras da empresa.
+## Project Status
 
-## Tecnologias
+Currently under active development. The initial backend infrastructure and customer management API have been implemented.
 
+## Technology Stack
+
+### Backend
 - Python
 - FastAPI
 - SQLAlchemy
-- Pydantic
 - SQLite
+- Pydantic
 - Uvicorn
 
-## Módulos
+### Planned Frontend
+- React
+- TypeScript
+- Tailwind CSS
+- Recharts
 
-- [x] Clientes — consulta e cadastro inicial
-- [ ] Pedidos
-- [ ] Produção
-- [ ] Entregas e ajustes
-- [ ] Financeiro
-- [ ] Agenda
-- [ ] Dashboard
+## Current Features
 
-## Configuração do ambiente
+- Customer registration
+- Customer listing
+- Customer retrieval by ID
+- Partial customer updates
+- Customer deactivation and reactivation
+- Input validation
+- Database integrity constraints
+- Transaction management
+- Interactive API documentation
 
-Criar o ambiente virtual:
+## Project Structure
 
-    python -m venv .venv
+```
+gbt-management/
+├── backend/
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py
+│   │   ├── database.py
+│   │   └── schemas.py
+│   └── requirements.txt
+├── database/
+│   ├── schema.sql
+│   └── schema_01_clientes.sql
+├── .gitignore
+└── README.md
+```
 
-Ativar no Windows (PowerShell):
+## Getting Started
 
-    .\.venv\Scripts\Activate.ps1
+### Prerequisites
 
-Instalar as dependências:
+- Python 3.12
+- Git
+- SQLite 3.37 or newer
 
-    python -m pip install -r backend/requirements.txt
+### Clone the repository
 
-## Banco de dados
+```bash
+git clone https://github.com/ggobato/gbt-management.git
+cd gbt-management
+```
 
-Criar um banco de dados de teste vazio:
+### Create a virtual environment
 
-    python -c "import sqlite3; from pathlib import Path; c = sqlite3.connect('database/gestao_teste.db'); c.executescript(Path('database/schema_01_clientes.sql').read_text(encoding='utf-8')); c.close()"
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+```
 
-O banco de dados local não é versionado.
-Utilizar SQLite 3.37.0 ou superior.
+### Install dependencies
 
-## Executar a API
+```bash
+python -m pip install -r backend/requirements.txt
+```
 
-Na raiz do projeto:
+### Initialize the database
 
-    python -m uvicorn app.main:app --app-dir backend --reload
+```bash
+python -c "import sqlite3; from pathlib import Path; conn = sqlite3.connect('database/gestao_teste.db'); conn.executescript(Path('database/schema_01_clientes.sql').read_text(encoding='utf-8')); conn.close()"
+```
 
-## Documentação da API
+### Start the application
 
-Swagger UI:
+```bash
+python -m uvicorn app.main:app --app-dir backend --reload
+```
 
-http://127.0.0.1:8000/docs
+The API will be available at:
 
-## Endpoints implementados
+- API: http://127.0.0.1:8000
+- Swagger UI: http://127.0.0.1:8000/docs
+- ReDoc: http://127.0.0.1:8000/redoc
 
-| Método | Endpoint | Descrição |
-|--------|----------|-----------|
-| GET | / | Informações da API |
-| GET | /health | Verificação da conexão |
-| GET | /clientes | Listar clientes |
-| POST | /clientes | Cadastrar cliente |
+## API Endpoints
 
-## Documentação técnica
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/` | API root |
+| GET | `/health` | Health check |
+| GET | `/clientes` | List customers |
+| POST | `/clientes` | Register a customer |
+| GET | `/clientes/{cliente_id}` | Retrieve a customer |
+| PATCH | `/clientes/{cliente_id}` | Update customer information |
+| DELETE | `/clientes/{cliente_id}` | Deactivate a customer |
+| PATCH | `/clientes/{cliente_id}/reativar` | Reactivate a customer |
 
-Consultar o diretório `docs/` para acessar:
+Customer deletion is implemented through soft deletion to preserve historical business relationships.
 
-- Especificação de requisitos
-- Diagrama entidade-relacionamento
-- Modelo de dados DBML
+## Development Roadmap
 
-## Status
+- [x] Requirements definition
+- [x] Database design
+- [x] Backend initialization
+- [x] Customer CRUD API
+- [ ] Automated testing
+- [ ] Backend architecture refactoring
+- [ ] SQLAlchemy ORM integration
+- [ ] Database migrations
+- [ ] Customer search and filtering
+- [ ] Customer attachments
+- [ ] Order management
+- [ ] Production management
+- [ ] Delivery management
+- [ ] Financial management
+- [ ] Frontend development
+- [ ] Authentication and authorization
+- [ ] Local network deployment
+- [ ] Backup and recovery
 
-Projeto em desenvolvimento — versão 0.1.0.
+## Architecture
 
-A API ainda não possui autenticação.
-Utilizar apenas localmente com dados fictícios.
+The system follows an incremental development approach, prioritizing data integrity, maintainability and practical business requirements.
 
-## Licença
+SQLite provides lightweight local persistence, while FastAPI exposes the application functionality through a REST API.
 
-Software proprietário de uso interno.
+The current implementation uses parameterized SQL through SQLAlchemy, with plans to progressively introduce ORM models and a modular backend architecture.
+
+## Data Privacy
+
+This repository contains application source code and database schema definitions only.
+
+Actual business records, local databases, confidential documents, credentials and customer attachments are excluded from version control.
+
+## Development Status Notice
+
+This application is currently under development and is not yet intended for production use. Authentication, automated testing and deployment security are planned for future development stages.
