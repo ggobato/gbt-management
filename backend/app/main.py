@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from .database import engine
-from .schemas import ClienteCreate, ClienteUpdate
+from .schemas.clientes import ClienteCreate, ClienteUpdate
 
 app = FastAPI(
     title="Gestão de Uniformes API",
