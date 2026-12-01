@@ -1,8 +1,6 @@
-from fastapi import APIRouter, HTTPException, status 
-from sqlalchemy import text
+from fastapi import APIRouter, HTTPException, status
 from sqlalchemy.exc import IntegrityError
-
-from ..database import engine
+from ..crud import clientes as crud
 from ..schemas.clientes import ClienteCreate, ClienteUpdate
 
 router = APIRouter(
@@ -12,104 +10,27 @@ router = APIRouter(
 
 @router.get("")
 def listar_clientes():
-    with engine.connect() as conn:
-        result = conn.execute(
-            text("""
-                SELECT
-                    id,
-                    razao_social,
-                    nome_fantasia,
-                    nome_contato,
-                    telefone,
-                    email,
-                    cidade,
-                    uf,
-                    ativo
-                FROM clientes
-                ORDER BY razao_social
-            """)
-        )
 
-        clientes = [
-            dict(row)
-            for row in result.mappings()
-        ]
-
-    return clientes
+    return crud.listar()
 
 @router.get("/{cliente_id}")
 def buscar_cliente(cliente_id: int):
 
-    query = text("""
-        SELECT *
-        FROM clientes
-        WHERE id = :cliente_id
-    """)
+    cliente = crud.buscar(cliente_id)
 
-    with engine.connect() as conn:
-        result = conn.execute(
-            query,
-            {"cliente_id": cliente_id}
+    if cliente is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Cliente não encontrado."
         )
 
-        cliente = result.mappings().one_or_none()
-
-        if cliente is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Cliente não encontrado."
-            )
-
-        return dict(cliente)
+    return cliente
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def criar_cliente(cliente: ClienteCreate):
 
-    dados = cliente.model_dump()
-
-    query = text("""
-        INSERT INTO clientes (
-            razao_social,
-            nome_fantasia,
-            cnpj,
-            nome_contato,
-            telefone,
-            email,
-            cep,
-            logradouro,
-            numero,
-            complemento,
-            bairro,
-            cidade,
-            uf,
-            observacoes
-        )
-        VALUES (
-            :razao_social,
-            :nome_fantasia,
-            :cnpj,
-            :nome_contato,
-            :telefone,
-            :email,
-            :cep,
-            :logradouro,
-            :numero,
-            :complemento,
-            :bairro,
-            :cidade,
-            :uf,
-            :observacoes
-        )
-        RETURNING *
-    """)
-
     try:
-        with engine.begin() as conn:
-            result = conn.execute(query, dados)
-
-            novo_cliente = dict(
-                result.mappings().one()
-            )
+        novo_cliente = crud.criar(cliente.model_dump())
 
     except IntegrityError as e:
         if "UNIQUE constraint failed: clientes.cnpj" in str(e.orig):
@@ -126,10 +47,8 @@ def criar_cliente(cliente: ClienteCreate):
     return novo_cliente
 
 @router.patch("/{cliente_id}")
-def atualizar_cliente(
-    cliente_id: int,
-    cliente: ClienteUpdate
-):
+def atualizar_cliente(cliente_id: int, cliente: ClienteUpdate):
+
     dados = cliente.model_dump(exclude_unset=True)
 
     if not dados:
@@ -138,42 +57,8 @@ def atualizar_cliente(
             detail="Nenhum campo informado para atualização."
         )
 
-    campos_permitidos = ClienteCreate.model_fields
-
-    campos = [
-        campo
-        for campo in dados
-        if campo in campos_permitidos
-    ]
-
-    campos_sql = ", ".join(
-        f"{campo} = :{campo}"
-        for campo in campos
-    )
-
-    query = text(f"""
-    UPDATE clientes
-    SET
-        {campos_sql},
-        atualizado_em = CURRENT_TIMESTAMP
-        WHERE id = :cliente_id
-        RETURNING *
-        """)
-
-    dados["cliente_id"] = cliente_id
-
     try:
-        with engine.begin() as conn:
-            result = conn.execute(query, dados)
-            registro = result.mappings().one_or_none()
-
-            if registro is None:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Cliente não encontrado."
-                )
-            
-            cliente_atualizado = dict(registro)
+        cliente_atualizado = crud.atualizar(cliente_id, dados)
 
     except IntegrityError as e:
         if "UNIQUE constraint failed: clientes.cnpj" in str(e.orig):
@@ -185,66 +70,38 @@ def atualizar_cliente(
         raise HTTPException(
             status_code=400,
             detail="Dados incompatíveis com as restrições do banco."
-        ) from e 
+        ) from e
+
+    if cliente_atualizado is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Cliente não encontrado."
+            )
 
     return cliente_atualizado
 
 @router.delete("/{cliente_id}")
 def desativar_cliente(cliente_id: int):
 
-    query = text("""
-        UPDATE clientes
-        SET
-            ativo = 0,
-            atualizado_em = CURRENT_TIMESTAMP
-        WHERE id = :cliente_id
-        RETURNING *
-    """)
+    cliente_desativado = crud.definir_ativo(cliente_id, False)
 
-    with engine.begin() as conn:
-        result = conn.execute(
-            query,
-            {"cliente_id": cliente_id}
+    if cliente_desativado is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Cliente não encontrado."
         )
-
-        cliente = result.mappings().one_or_none()
-
-        if cliente is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Cliente não encontrado."
-            )
-
-        cliente_desativado = dict(cliente)
 
     return cliente_desativado
 
 @router.patch("/{cliente_id}/reativar")
 def reativar_cliente(cliente_id: int):
 
-    query = text("""
-        UPDATE clientes
-        SET
-            ativo = 1,
-            atualizado_em = CURRENT_TIMESTAMP
-        WHERE id = :cliente_id
-        RETURNING *
-    """)
+    cliente_reativado = crud.definir_ativo(cliente_id, True)
 
-    with engine.begin() as conn:
-        result = conn.execute(
-            query,
-            {"cliente_id": cliente_id}
+    if cliente_reativado is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Cliente não encontrado."
         )
-
-        cliente = result.mappings().one_or_none()
-
-        if cliente is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Cliente não encontrado."
-            )
-
-        cliente_reativado = dict(cliente)
 
     return cliente_reativado
