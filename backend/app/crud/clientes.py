@@ -19,7 +19,7 @@ CAMPOS_EDITAVEIS = (
 )
 
 
-def listar() -> list[dict]:
+def listar(incluir_inativos: bool = False) -> list[dict]:
     query = text("""
         SELECT
             id,
@@ -32,11 +32,15 @@ def listar() -> list[dict]:
             uf,
             ativo
         FROM clientes
+        WHERE ativo = 1 OR :incluir_inativos = 1
         ORDER BY razao_social
     """)
 
     with engine.connect() as conn:
-        result = conn.execute(query)
+        result = conn.execute(
+            query,
+            {"incluir_inativos": int(incluir_inativos)}
+        )
         return [dict(row) for row in result.mappings()]
 
 

@@ -9,9 +9,9 @@ router = APIRouter(
 )
 
 @router.get("")
-def listar_clientes():
+def listar_clientes(incluir_inativos: bool = False):
 
-    return crud.listar()
+    return crud.listar(incluir_inativos)
 
 @router.get("/{cliente_id}")
 def buscar_cliente(cliente_id: int):
