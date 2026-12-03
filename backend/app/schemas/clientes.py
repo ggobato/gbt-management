@@ -2,8 +2,9 @@ import re
 
 from pydantic import (
     BaseModel,
-    Field,
     ConfigDict,
+    EmailStr,
+    Field,
     field_validator,
     model_validator
 )
@@ -22,7 +23,7 @@ class ClienteCreate(BaseModel):
     #Contato
     nome_contato: str | None = None
     telefone: str | None = None
-    email: str | None = None
+    email: EmailStr | None = None
 
     #Endereço
     cep: str | None = None
@@ -39,12 +40,20 @@ class ClienteCreate(BaseModel):
 
     observacoes: str | None = None
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def vazio_para_none(cls, value):
+        if isinstance(value, str) and value.strip() == "":
+            return None
+
+        return value
+
     @field_validator("cnpj")
     @classmethod
     def validator_cnpj(cls, value: str | None):
         if not value:
             return None
-        
+
         value = re.sub(r"[./-]", "", value).upper()
 
         if not re.fullmatch(r"[A-Z0-9]{12}[0-9]{2}", value):
@@ -57,7 +66,7 @@ class ClienteCreate(BaseModel):
     def validator_cep(cls, value: str | None):
         if not value:
             return None
-        
+
         value = value.replace("-", "")
 
         if not re.fullmatch(r"[0-9]{8}", value):
@@ -78,13 +87,15 @@ class ClienteCreate(BaseModel):
             "RJ", "RN", "RS", "RO", "RR", "SC",
             "SP", "SE", "TO"
         }
-    
+
         value = value.upper()
 
         if value not in estados:
             raise ValueError("UF inválida.")
 
         return value
+
+        
 class ClienteUpdate(ClienteCreate):
 
     razao_social: str | None = Field(
