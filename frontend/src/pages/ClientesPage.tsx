@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { listarClientes, type ClienteResumo } from '../api/clientes'
 
 type Estado =
@@ -28,6 +29,18 @@ function ClientesPage() {
   const [incluirInativos, setIncluirInativos] = useState(false)
   const [busca, setBusca] = useState('')
 
+  // Aviso enviado pelo formulário ao salvar, ex.: "Cliente cadastrado."
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [aviso] = useState<string | null>(
+    () => (location.state as { aviso?: string } | null)?.aviso ?? null,
+  )
+
+  // Apaga o aviso do histórico, para ele não voltar se a página for recarregada.
+  useEffect(() => {
+    if (location.state) navigate(location.pathname, { replace: true, state: null })
+  }, [location.state, location.pathname, navigate])
+
   // Busca na API ao abrir a página e de novo sempre que "mostrar inativos" mudar.
   useEffect(() => {
     let cancelado = false
@@ -52,16 +65,30 @@ function ClientesPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <header className="mb-6">
-        <h1 className="font-display text-[28px] font-medium text-marinho">Clientes</h1>
-        {estado.tipo === 'ok' && (
-          <p className="mt-1 text-suave">
-            {filtrados.length === todos.length
-              ? `${todos.length} cliente(s)`
-              : `Mostrando ${filtrados.length} de ${todos.length} cliente(s)`}
-          </p>
-        )}
+      <header className="mb-6 flex items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-[28px] font-medium text-marinho">Clientes</h1>
+          {estado.tipo === 'ok' && (
+            <p className="mt-1 text-suave">
+              {filtrados.length === todos.length
+                ? `${todos.length} cliente(s)`
+                : `Mostrando ${filtrados.length} de ${todos.length} cliente(s)`}
+            </p>
+          )}
+        </div>
+        <Link
+          to="/clientes/novo"
+          className="rounded-md bg-marinho px-4 py-2 font-medium text-white hover:bg-marinho-claro"
+        >
+          Novo cliente
+        </Link>
       </header>
+
+      {aviso && (
+        <div role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">
+          {aviso}
+        </div>
+      )}
 
       {/* Barra de ferramentas: busca + filtro de inativos */}
       <div className="mb-4 flex flex-wrap items-center gap-5">
@@ -136,7 +163,12 @@ function LinhaCliente({ cliente }: { cliente: ClienteResumo }) {
     <tr className={`align-top ${inativo ? 'text-apagado' : ''}`}>
       <td className="px-4 py-3">
         <div className="flex items-center gap-2">
-          <span className={`font-medium ${inativo ? '' : 'text-tinta'}`}>{cliente.razao_social}</span>
+          <Link
+            to={`/clientes/${cliente.id}`}
+            className={`font-medium hover:text-marinho hover:underline underline-offset-4 ${inativo ? '' : 'text-tinta'}`}
+          >
+            {cliente.razao_social}
+          </Link>
           {inativo && (
             <span className="rounded-full bg-linha-suave px-2 py-px text-[11.5px] font-medium text-suave">
               Inativo

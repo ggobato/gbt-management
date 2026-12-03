@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes } from 'react-router'
 import Layout from './components/Layout'
+import ClienteFormPage from './pages/ClienteFormPage'
 import ClientesPage from './pages/ClientesPage'
 
 // Mapa de rotas: qual endereço mostra qual página.
@@ -10,6 +11,8 @@ function App() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/clientes" replace />} />
         <Route path="clientes" element={<ClientesPage />} />
+        <Route path="clientes/novo" element={<ClienteFormPage />} />
+        <Route path="clientes/:id" element={<ClienteFormPage />} />
         <Route path="*" element={<PaginaNaoEncontrada />} />
       </Route>
     </Routes>
