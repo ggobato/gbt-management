@@ -39,6 +39,12 @@ export function digitosCep(valor: string): string {
   return valor.replace(/\D/g, '')
 }
 
+// "rua das flores" -> "Rua das flores". Só a primeira letra do campo; o resto fica como foi digitado.
+// \p{L} = qualquer letra, inclusive acentuada ("ágape" -> "Ágape"). Espaços no começo são ignorados.
+export function primeiraMaiuscula(valor: string): string {
+  return valor.replace(/^(\s*)(\p{L})/u, (_, espacos: string, letra: string) => espacos + letra.toUpperCase())
+}
+
 // "11987654321" -> "(11) 98765-4321"   |   "1132345678" -> "(11) 3234-5678"
 export function formatarTelefone(valor: string): string {
   const digitos = valor.replace(/\D/g, '').slice(0, 11)

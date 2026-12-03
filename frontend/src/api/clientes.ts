@@ -67,3 +67,12 @@ export function atualizarCliente(id: number, dados: ClienteDados): Promise<Clien
     body: JSON.stringify(dados),
   })
 }
+
+// O DELETE do backend não apaga: só marca ativo = 0 (exclusão lógica).
+export function desativarCliente(id: number): Promise<Cliente> {
+  return requestJson<Cliente>(`/clientes/${id}`, { method: 'DELETE' })
+}
+
+export function reativarCliente(id: number): Promise<Cliente> {
+  return requestJson<Cliente>(`/clientes/${id}/reativar`, { method: 'PATCH' })
+}

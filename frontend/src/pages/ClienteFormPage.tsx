@@ -12,13 +12,22 @@ import {
   buscarCliente,
   CAMPOS_EDITAVEIS,
   criarCliente,
+  desativarCliente,
+  reativarCliente,
   type CampoEditavel,
   type Cliente,
   type ClienteDados,
 } from '../api/clientes'
 import { ApiError } from '../api/http'
 import { buscarEnderecoPorCep } from '../api/viacep'
-import { digitosCep, formatarCep, formatarCnpj, formatarTelefone, UFS } from '../lib/formatos'
+import {
+  digitosCep,
+  formatarCep,
+  formatarCnpj,
+  formatarTelefone,
+  primeiraMaiuscula,
+  UFS,
+} from '../lib/formatos'
 
 // Uma página só para os dois casos:
 //   /clientes/novo  -> formulário vazio, salva com POST
@@ -26,11 +35,20 @@ import { digitosCep, formatarCep, formatarCnpj, formatarTelefone, UFS } from '..
 
 type Valores = Record<CampoEditavel, string>
 
-// Campos que são formatados enquanto o usuário digita
+// Campos que são formatados enquanto o usuário digita.
+// Ficam de fora: e-mail (é sempre minúsculo), número e UF.
 const MASCARAS: Partial<Record<CampoEditavel, (valor: string) => string>> = {
   cnpj: formatarCnpj,
   cep: formatarCep,
   telefone: formatarTelefone,
+  razao_social: primeiraMaiuscula,
+  nome_fantasia: primeiraMaiuscula,
+  nome_contato: primeiraMaiuscula,
+  logradouro: primeiraMaiuscula,
+  complemento: primeiraMaiuscula,
+  bairro: primeiraMaiuscula,
+  cidade: primeiraMaiuscula,
+  observacoes: primeiraMaiuscula,
 }
 
 function valoresIniciais(cliente?: Cliente): Valores {
@@ -379,8 +397,24 @@ function ClienteForm({ clienteId, inativo = false, inicial }: ClienteFormProps) 
         </div>
       </form>
 
+      {clienteId !== undefined && (
+        <StatusCliente
+          clienteId={clienteId}
+          inativo={inativo}
+          razaoSocial={inicial.razao_social}
+          temAlteracoes={alterado}
+        />
+      )}
+
       {bloqueio.state === 'blocked' && (
-        <ConfirmarSaida onFicar={() => bloqueio.reset()} onSair={() => bloqueio.proceed()} />
+        <Confirmacao
+          titulo="Sair sem salvar?"
+          texto="As alterações feitas neste cliente serão perdidas."
+          textoCancelar="Continuar editando"
+          textoConfirmar="Sair sem salvar"
+          onCancelar={() => bloqueio.reset()}
+          onConfirmar={() => bloqueio.proceed()}
+        />
       )}
     </div>
   )
@@ -432,43 +466,151 @@ function Campo({ id, rotulo, erro, dica, obrigatorio = false, className = '', ch
   )
 }
 
-// Janela "Sair sem salvar?" mostrada quando o useBlocker segura uma navegação
-function ConfirmarSaida({ onFicar, onSair }: { onFicar: () => void; onSair: () => void }) {
+// ---------- Desativar / reativar ----------
+// Fica fora do <form>: não depende do botão "Salvar" e chama outra rota da API.
+
+type StatusClienteProps = {
+  clienteId: number
+  inativo: boolean
+  razaoSocial: string
+  temAlteracoes: boolean
+}
+
+function StatusCliente({ clienteId, inativo, razaoSocial, temAlteracoes }: StatusClienteProps) {
+  const navigate = useNavigate()
+  const [confirmando, setConfirmando] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+
+  async function executar() {
+    setEnviando(true)
+    setErro(null)
+    try {
+      if (inativo) await reativarCliente(clienteId)
+      else await desativarCliente(clienteId)
+
+      navigate('/clientes', { state: { aviso: inativo ? 'Cliente reativado.' : 'Cliente desativado.' } })
+    } catch (e) {
+      setEnviando(false)
+      setConfirmando(false)
+      setErro(
+        e instanceof ApiError ? e.message : 'Não foi possível falar com a API. Confira se o backend está rodando.',
+      )
+    }
+  }
+
+  // Reativar não tem risco: executa direto. Desativar pede confirmação antes.
+  function aoClicar() {
+    if (inativo) executar()
+    else setConfirmando(true)
+  }
+
+  return (
+    <section className="mt-6 flex items-center justify-between gap-6 rounded-lg border border-linha bg-white px-6 py-5">
+      <div>
+        <h2 className="font-display text-[17px] font-medium text-marinho">
+          {inativo ? 'Reativar cliente' : 'Desativar cliente'}
+        </h2>
+        <p className="mt-1 text-suave">
+          {inativo
+            ? 'Este cliente está inativo. Ao reativar, ele volta a aparecer na lista.'
+            : 'O cliente deixa de aparecer na lista. Nenhum dado é apagado e dá para reativar quando quiser.'}
+        </p>
+        {temAlteracoes && (
+          <p className="mt-1 text-[12.5px] text-apagado">
+            Salve ou descarte as alterações antes de {inativo ? 'reativar' : 'desativar'}.
+          </p>
+        )}
+        {erro && <p className="mt-1 text-[12.5px] text-red-700">{erro}</p>}
+      </div>
+
+      <button
+        type="button"
+        onClick={aoClicar}
+        disabled={temAlteracoes || enviando}
+        className={`shrink-0 rounded-md border bg-white px-4 py-2 font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+          inativo
+            ? 'border-linha text-marinho hover:bg-fundo'
+            : 'border-red-200 text-red-700 hover:bg-red-50'
+        }`}
+      >
+        {inativo ? (enviando ? 'Reativando...' : 'Reativar cliente') : 'Desativar cliente'}
+      </button>
+
+      {confirmando && (
+        <Confirmacao
+          titulo="Desativar este cliente?"
+          texto={`${razaoSocial} deixa de aparecer na lista. Nenhum dado é apagado.`}
+          textoCancelar="Cancelar"
+          textoConfirmar={enviando ? 'Desativando...' : 'Desativar cliente'}
+          ocupado={enviando}
+          onCancelar={() => setConfirmando(false)}
+          onConfirmar={executar}
+        />
+      )}
+    </section>
+  )
+}
+
+// ---------- Janela de confirmação ----------
+// Usada no "Sair sem salvar?" e no "Desativar este cliente?". O botão da direita é a ação perigosa.
+
+type ConfirmacaoProps = {
+  titulo: string
+  texto: string
+  textoCancelar: string
+  textoConfirmar: string
+  ocupado?: boolean // true enquanto a ação está em andamento: trava os botões
+  onCancelar: () => void
+  onConfirmar: () => void
+}
+
+function Confirmacao({
+  titulo,
+  texto,
+  textoCancelar,
+  textoConfirmar,
+  ocupado = false,
+  onCancelar,
+  onConfirmar,
+}: ConfirmacaoProps) {
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-tinta/30 p-4"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onFicar()
+        if (e.key === 'Escape' && !ocupado) onCancelar()
       }}
     >
       <div
         role="alertdialog"
         aria-modal="true"
-        aria-labelledby="saida-titulo"
-        aria-describedby="saida-texto"
+        aria-labelledby="confirmacao-titulo"
+        aria-describedby="confirmacao-texto"
         className="w-full max-w-sm rounded-lg border border-linha bg-white p-6 shadow-xl"
       >
-        <h2 id="saida-titulo" className="font-display text-[19px] font-medium text-marinho">
-          Sair sem salvar?
+        <h2 id="confirmacao-titulo" className="font-display text-[19px] font-medium text-marinho">
+          {titulo}
         </h2>
-        <p id="saida-texto" className="mt-2 text-suave">
-          As alterações feitas neste cliente serão perdidas.
+        <p id="confirmacao-texto" className="mt-2 text-suave">
+          {texto}
         </p>
         <div className="mt-6 flex justify-end gap-3">
           <button
             type="button"
             autoFocus
-            onClick={onFicar}
-            className="rounded-md border border-linha bg-white px-4 py-2 font-medium text-tinta hover:bg-fundo"
+            onClick={onCancelar}
+            disabled={ocupado}
+            className="rounded-md border border-linha bg-white px-4 py-2 font-medium text-tinta hover:bg-fundo disabled:opacity-50"
           >
-            Continuar editando
+            {textoCancelar}
           </button>
           <button
             type="button"
-            onClick={onSair}
-            className="rounded-md bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800"
+            onClick={onConfirmar}
+            disabled={ocupado}
+            className="rounded-md bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800 disabled:opacity-60"
           >
-            Sair sem salvar
+            {textoConfirmar}
           </button>
         </div>
       </div>
