@@ -32,7 +32,7 @@ function ClientesPage() {
   // Aviso enviado pelo formulário ao salvar, ex.: "Cliente cadastrado."
   const location = useLocation()
   const navigate = useNavigate()
-  const [aviso] = useState<string | null>(
+  const [aviso, setAviso] = useState<string | null>(
     () => (location.state as { aviso?: string } | null)?.aviso ?? null,
   )
 
@@ -40,6 +40,13 @@ function ClientesPage() {
   useEffect(() => {
     if (location.state) navigate(location.pathname, { replace: true, state: null })
   }, [location.state, location.pathname, navigate])
+
+  // O aviso some sozinho depois de 3 segundos (3000 ms).
+  useEffect(() => {
+    if (!aviso) return
+    const timer = setTimeout(() => setAviso(null), 3000)
+    return () => clearTimeout(timer)
+  }, [aviso])
 
   // Busca na API ao abrir a página e de novo sempre que "mostrar inativos" mudar.
   useEffect(() => {
@@ -84,8 +91,25 @@ function ClientesPage() {
         </Link>
       </header>
 
+      {/* Aviso flutuante no canto da tela: como não ocupa espaço na página,
+          a tabela não "pula" quando ele aparece ou some. */}
       {aviso && (
-        <div role="status" className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">
+        <div
+          role="status"
+          className="fixed right-6 bottom-6 z-40 flex items-center gap-2.5 rounded-lg bg-marinho px-4 py-3 text-white shadow-lg"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+            className="h-4 w-4 text-dourado"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M3 8.5l3.2 3L13 5" />
+          </svg>
           {aviso}
         </div>
       )}

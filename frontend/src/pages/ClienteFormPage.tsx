@@ -1,5 +1,12 @@
-import { useEffect, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type InputHTMLAttributes,
+  type ReactNode,
+} from 'react'
+import { Link, useBlocker, useNavigate, useParams } from 'react-router'
 import {
   atualizarCliente,
   buscarCliente,
@@ -10,13 +17,21 @@ import {
   type ClienteDados,
 } from '../api/clientes'
 import { ApiError } from '../api/http'
-import { formatarCep, formatarCnpj, UFS } from '../lib/formatos'
+import { buscarEnderecoPorCep } from '../api/viacep'
+import { digitosCep, formatarCep, formatarCnpj, formatarTelefone, UFS } from '../lib/formatos'
 
 // Uma página só para os dois casos:
 //   /clientes/novo  -> formulário vazio, salva com POST
 //   /clientes/:id   -> carrega o cliente, salva com PATCH só o que mudou
 
 type Valores = Record<CampoEditavel, string>
+
+// Campos que são formatados enquanto o usuário digita
+const MASCARAS: Partial<Record<CampoEditavel, (valor: string) => string>> = {
+  cnpj: formatarCnpj,
+  cep: formatarCep,
+  telefone: formatarTelefone,
+}
 
 function valoresIniciais(cliente?: Cliente): Valores {
   const valores = {} as Valores
@@ -25,6 +40,10 @@ function valoresIniciais(cliente?: Cliente): Valores {
   }
   valores.cnpj = formatarCnpj(valores.cnpj)
   valores.cep = formatarCep(valores.cep)
+  // Telefones antigos podem ter outro formato (ex.: com +55). Só formata se tiver 10 ou 11 dígitos,
+  // para não cortar nada ao abrir o cliente.
+  const digitosTelefone = valores.telefone.replace(/\D/g, '').length
+  if (digitosTelefone === 10 || digitosTelefone === 11) valores.telefone = formatarTelefone(valores.telefone)
   return valores
 }
 
@@ -107,10 +126,73 @@ function ClienteForm({ clienteId, inativo = false, inicial }: ClienteFormProps) 
   const [erros, setErros] = useState<Partial<Record<CampoEditavel, string>>>({})
   const [mensagem, setMensagem] = useState<{ tipo: 'erro' | 'info'; texto: string } | null>(null)
   const [salvando, setSalvando] = useState(false)
+  const [buscandoCep, setBuscandoCep] = useState(false)
+  // Último CEP enviado ao ViaCEP. Serve para ignorar respostas atrasadas de um CEP que já foi trocado.
+  const ultimoCepConsultado = useRef('')
+
+  // Tem alguma diferença entre o que está na tela e o que veio do banco (ou do formulário vazio)?
+  const alterado = CAMPOS_EDITAVEIS.some((campo) => valores[campo] !== inicial[campo])
+
+  // Segura a navegação dentro do sistema (links, menu, voltar do navegador) se houver alterações.
+  // Durante o salvamento não bloqueia, senão o próprio redirecionamento para a lista seria barrado.
+  const bloqueio = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      alterado && !salvando && currentLocation.pathname !== nextLocation.pathname,
+  )
+
+  // Fechar a aba ou recarregar a página: aí quem pergunta é o próprio navegador, com a mensagem dele.
+  useEffect(() => {
+    if (!alterado) return
+    function avisar(evento: BeforeUnloadEvent) {
+      evento.preventDefault()
+    }
+    window.addEventListener('beforeunload', avisar)
+    return () => window.removeEventListener('beforeunload', avisar)
+  }, [alterado])
 
   function alterar(campo: CampoEditavel, valor: string) {
-    setValores({ ...valores, [campo]: valor })
-    if (erros[campo]) setErros({ ...erros, [campo]: undefined })
+    const mascara = MASCARAS[campo]
+    const novoValor = mascara ? mascara(valor) : valor
+
+    setValores((atual) => ({ ...atual, [campo]: novoValor }))
+    setErros((atual) => (atual[campo] ? { ...atual, [campo]: undefined } : atual))
+
+    // CEP completo e diferente do anterior: busca o endereço
+    if (campo === 'cep') {
+      const cep = digitosCep(novoValor)
+      if (cep.length === 8 && cep !== digitosCep(valores.cep)) preencherPeloCep(cep)
+    }
+  }
+
+  async function preencherPeloCep(cep: string) {
+    ultimoCepConsultado.current = cep
+    setBuscandoCep(true)
+    try {
+      const endereco = await buscarEnderecoPorCep(cep)
+      if (ultimoCepConsultado.current !== cep) return // o CEP mudou enquanto esperava
+
+      if (endereco === null) {
+        setErros((atual) => ({ ...atual, cep: 'CEP não encontrado. Preencha o endereço à mão.' }))
+        return
+      }
+
+      // Sobrescreve com o que o ViaCEP trouxe. Campo que veio vazio (comum em cidade pequena) fica como está.
+      setValores((atual) => ({
+        ...atual,
+        logradouro: endereco.logradouro || atual.logradouro,
+        bairro: endereco.bairro || atual.bairro,
+        cidade: endereco.cidade || atual.cidade,
+        uf: endereco.uf || atual.uf,
+      }))
+      setErros((atual) => ({ ...atual, logradouro: undefined, bairro: undefined, cidade: undefined, uf: undefined }))
+
+      // Se a pessoa ainda está no campo CEP, pula para o número, que é o próximo a preencher
+      if (document.activeElement?.id === 'cep') document.getElementById('numero')?.focus()
+    } catch {
+      // Sem internet ou ViaCEP fora do ar: não atrapalha, o endereço é preenchido à mão
+    } finally {
+      if (ultimoCepConsultado.current === cep) setBuscandoCep(false)
+    }
   }
 
   async function salvar(evento: FormEvent) {
@@ -128,7 +210,7 @@ function ClienteForm({ clienteId, inativo = false, inicial }: ClienteFormProps) 
       if (novo || valores[campo] !== inicial[campo]) dados[campo] = valores[campo]
     }
 
-    if (!novo && Object.keys(dados).length === 0) {
+    if (!novo && !alterado) {
       setMensagem({ tipo: 'info', texto: 'Nada foi alterado.' })
       return
     }
@@ -210,7 +292,7 @@ function ClienteForm({ clienteId, inativo = false, inicial }: ClienteFormProps) 
             {texto('nome_fantasia')}
           </Campo>
           <Campo id="cnpj" rotulo="CNPJ" erro={erros.cnpj} className="col-span-2">
-            {texto('cnpj', { placeholder: '00.000.000/0000-00', maxLength: 18 })}
+            {texto('cnpj', { placeholder: '00.000.000/0000-00' })}
           </Campo>
         </Secao>
 
@@ -227,8 +309,14 @@ function ClienteForm({ clienteId, inativo = false, inicial }: ClienteFormProps) 
         </Secao>
 
         <Secao titulo="Endereço">
-          <Campo id="cep" rotulo="CEP" erro={erros.cep} className="col-span-2">
-            {texto('cep', { inputMode: 'numeric', placeholder: '00000-000', maxLength: 9 })}
+          <Campo
+            id="cep"
+            rotulo="CEP"
+            erro={erros.cep}
+            dica={buscandoCep ? 'Buscando endereço...' : undefined}
+            className="col-span-2"
+          >
+            {texto('cep', { inputMode: 'numeric', placeholder: '00000-000' })}
           </Campo>
           <Campo id="logradouro" rotulo="Logradouro" erro={erros.logradouro} className="col-span-4">
             {texto('logradouro', { placeholder: 'Rua, avenida...' })}
@@ -290,6 +378,10 @@ function ClienteForm({ clienteId, inativo = false, inicial }: ClienteFormProps) 
           </button>
         </div>
       </form>
+
+      {bloqueio.state === 'blocked' && (
+        <ConfirmarSaida onFicar={() => bloqueio.reset()} onSair={() => bloqueio.proceed()} />
+      )}
     </div>
   )
 }
@@ -317,12 +409,13 @@ type CampoProps = {
   id: string
   rotulo: string
   erro?: string
+  dica?: string // texto cinza embaixo do campo; some quando há erro
   obrigatorio?: boolean
   className?: string
   children: ReactNode
 }
 
-function Campo({ id, rotulo, erro, obrigatorio = false, className = '', children }: CampoProps) {
+function Campo({ id, rotulo, erro, dica, obrigatorio = false, className = '', children }: CampoProps) {
   return (
     <div className={className}>
       <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-tinta">
@@ -330,7 +423,55 @@ function Campo({ id, rotulo, erro, obrigatorio = false, className = '', children
         {obrigatorio && <span className="ml-1.5 font-normal text-suave">obrigatório</span>}
       </label>
       {children}
-      {erro && <p className="mt-1 text-[12.5px] text-red-700">{erro}</p>}
+      {erro ? (
+        <p className="mt-1 text-[12.5px] text-red-700">{erro}</p>
+      ) : (
+        dica && <p className="mt-1 text-[12.5px] text-apagado">{dica}</p>
+      )}
+    </div>
+  )
+}
+
+// Janela "Sair sem salvar?" mostrada quando o useBlocker segura uma navegação
+function ConfirmarSaida({ onFicar, onSair }: { onFicar: () => void; onSair: () => void }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-tinta/30 p-4"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onFicar()
+      }}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="saida-titulo"
+        aria-describedby="saida-texto"
+        className="w-full max-w-sm rounded-lg border border-linha bg-white p-6 shadow-xl"
+      >
+        <h2 id="saida-titulo" className="font-display text-[19px] font-medium text-marinho">
+          Sair sem salvar?
+        </h2>
+        <p id="saida-texto" className="mt-2 text-suave">
+          As alterações feitas neste cliente serão perdidas.
+        </p>
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            autoFocus
+            onClick={onFicar}
+            className="rounded-md border border-linha bg-white px-4 py-2 font-medium text-tinta hover:bg-fundo"
+          >
+            Continuar editando
+          </button>
+          <button
+            type="button"
+            onClick={onSair}
+            className="rounded-md bg-red-700 px-4 py-2 font-medium text-white hover:bg-red-800"
+          >
+            Sair sem salvar
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
