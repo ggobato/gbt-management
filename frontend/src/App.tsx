@@ -19,8 +19,9 @@ function App() {
 function PaginaNaoEncontrada() {
   return (
     <div className="mx-auto max-w-6xl">
-      <h1 className="text-2xl font-semibold text-slate-900">Página não encontrada</h1>
-      <Link to="/clientes" className="mt-4 inline-block text-sm text-slate-600 underline">
+      <h1 className="font-display text-[28px] font-medium text-marinho">Página não encontrada</h1>
+      <p className="mt-1 text-suave">Esse endereço não existe no sistema.</p>
+      <Link to="/clientes" className="mt-4 inline-block font-medium text-marinho underline underline-offset-4">
         Voltar para Clientes
       </Link>
     </div>

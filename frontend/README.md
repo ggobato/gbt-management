@@ -7,7 +7,14 @@ React interface for the GBT Management API.
 - React + TypeScript
 - Vite (dev server and build)
 - Tailwind CSS (styling)
+- Fontsource (Jost and Inter fonts, served locally, no internet needed)
 - ESLint (code checks)
+
+## Visual identity
+
+Brand colors and fonts live in one place: the `@theme` block in `src/index.css`.
+Each color there becomes a Tailwind class (`--color-marinho` → `bg-marinho`, `text-marinho`...).
+Logos are in `public/` (`logo-horizontal-claro.svg` for the sidebar, `favicon.svg` for the browser tab).
 
 ## Commands
 

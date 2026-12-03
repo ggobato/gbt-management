@@ -1,1 +1,35 @@
 @import "tailwindcss";
+
+/*
+  Identidade visual Gobato — fonte única de cores e fontes do sistema.
+  Cada variável aqui vira classe do Tailwind automaticamente:
+    --color-marinho  ->  bg-marinho, text-marinho, border-marinho...
+    --font-display   ->  font-display
+  Para mudar uma cor no sistema inteiro, mude só aqui.
+*/
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Jost Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Marca (mesmos tons das logos) */
+  --color-marinho: #29304a;        /* menu, títulos, botão principal */
+  --color-marinho-claro: #343c58;  /* item ativo do menu, hover do botão */
+  --color-marinho-texto: #b9bfce;  /* texto sobre o marinho */
+  --color-marinho-apagado: #7c8399; /* itens desabilitados sobre o marinho */
+  --color-dourado: #d7bea1;        /* só detalhes: marca do item ativo */
+  --color-creme: #ede6dc;
+
+  /* Interface */
+  --color-fundo: #f6f6f3;          /* fundo das páginas */
+  --color-tinta: #1f2436;          /* texto principal */
+  --color-suave: #6b7080;          /* texto secundário */
+  --color-apagado: #9a9eaa;        /* placeholders, itens inativos */
+  --color-linha: #e5e4de;          /* bordas */
+  --color-linha-suave: #efeee9;    /* divisórias internas de tabela */
+}
+
+@layer base {
+  body {
+    @apply bg-fundo font-sans text-sm text-tinta antialiased;
+  }
+}
