@@ -40,6 +40,14 @@ class ClienteCreate(BaseModel):
 
     observacoes: str | None = None
 
+    @field_validator("*", mode="before")
+    @classmethod
+    def vazio_para_none(cls, value):
+        if isinstance(value, str) and value.strip() == "":
+            return None
+
+        return value
+
     @field_validator("cnpj")
     @classmethod
     def validator_cnpj(cls, value: str | None):
@@ -86,6 +94,8 @@ class ClienteCreate(BaseModel):
             raise ValueError("UF inválida.")
 
         return value
+
+        
 class ClienteUpdate(ClienteCreate):
 
     razao_social: str | None = Field(
