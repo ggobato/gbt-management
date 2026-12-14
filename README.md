@@ -57,9 +57,10 @@ gbt-management/
 │   │   └── main.py
 │   └── requirements.txt
 ├── database/
-│   ├── schema_01_clientes.sql
-│   ├── schema.sql
-│   └── init_db.py
+│   ├── migrations/
+│   │   └── 001_clientes.sql
+│   ├── migrar.py
+│   └── schema.sql
 ├── .gitignore
 └── README.md
 ```
@@ -88,9 +89,9 @@ Adding a new module means creating one file in each layer (for example `schemas/
 
 | File | Purpose |
 |---|---|
-| `schema_01_clientes.sql` | Working schema used in current development (users, customers and customer attachments) |
+| `migrations/` | Numbered SQL files, applied in order. Never edit one after it has been applied |
 | `schema.sql` | Full reference schema for the finished system (40 tables). New modules are brought into the working database from it step by step |
-| `init_db.py` | Creates a database from the full reference schema. Not used in the current development flow |
+| `migrar.py` | Applies pending migrations to the database |
 
 ## Getting Started
 
@@ -125,10 +126,10 @@ python -m pip install -r backend/requirements.txt
 Creates `database/gestao_teste.db` from the working schema:
 
 ```bash
-python -c "import sqlite3; from pathlib import Path; conn = sqlite3.connect('database/gestao_teste.db'); conn.executescript(Path('database/schema_01_clientes.sql').read_text(encoding='utf-8')); conn.close()"
+python database/migrar.py
 ```
 
-Run this only once, on a new database. The application refuses to start if the database file does not exist.
+Run it again whenever a new file is added to `database/migrations/`: only pending migrations are applied, and a backup is created first.
 
 ### Start the application
 
@@ -193,7 +194,7 @@ Customer deletion is implemented as soft deletion (`ativo = 0`) to preserve hist
 - [ ] Customer attachments
 - [ ] Production management
 - [ ] Delivery management
-- [ ] Database migrations
+- [X] Database migrations
 - [ ] Automated testing
 - [ ] SQLAlchemy ORM integration (postponed: raw SQL for now)
 

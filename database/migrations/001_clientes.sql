@@ -1,21 +1,3 @@
--- GESTAO DE UNIFORMES | SQLite | recorte inicial v0.1 (3 tabelas)
--- Fonte: DER_Gestao_Uniformes.dbml (recorte de fundacao e clientes).
--- Requer SQLite >= 3.37.0 (STRICT). Executar somente em banco NOVO de teste.
--- Nao e migracao de banco existente. Sem dados iniciais, API ou interface.
--- Dinheiro: centavos; quantidades fracionarias: milesimos da unidade;
--- distancias: metros; larguras: milimetros; *_bp: pontos-base (10000 = 100%).
--- Datas: ISO 8601 em TEXT; timestamps automaticos em UTC.
--- PRAGMA foreign_keys e busy_timeout devem ser configurados a cada conexao.
--- Estados de fluxo, formatos de datas e regras entre registros: validar na API.
--- Nao sincronizar o arquivo .db ativo com a nuvem ou rede compartilhada.
-
-PRAGMA foreign_keys = ON;
-PRAGMA busy_timeout = 5000;
-PRAGMA journal_mode = WAL;
-
-BEGIN IMMEDIATE;
-
-
 -- ======================================================================
 -- 01 | Fundacao e clientes
 -- ======================================================================
@@ -68,4 +50,3 @@ CREATE TABLE clientes_anexos (
 
 CREATE INDEX idx_clientes_anexos_cliente_id ON clientes_anexos (cliente_id);
 
-COMMIT;
