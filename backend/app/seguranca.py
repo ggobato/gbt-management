@@ -30,3 +30,9 @@ def verificar_senha(senha: str, senha_hash: str) -> bool:
     calculado = _calcular(senha, bytes.fromhex(sal))
 
     return hmac.compare_digest(calculado, bytes.fromhex(esperado))
+
+def gerar_token() -> str:
+    return secrets.token_urlsafe(32)
+
+def gerar_hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
