@@ -13,12 +13,27 @@ export class ApiError extends Error {
   }
 }
 
+// O que fazer quando a sessão vence no meio do uso. Quem define é o components/Sessao.tsx:
+// ele mostra o login e a promessa só termina quando a pessoa entra de novo.
+let aoExpirar: (() => Promise<void>) | null = null
+
+export function definirAoExpirar(funcao: (() => Promise<void>) | null) {
+  aoExpirar = funcao
+}
+
 export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   // O "/api" na frente é o que faz o proxy do Vite repassar para o FastAPI.
   const response = await fetch(`/api${path}`, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...init?.headers },
   })
+
+  // 401 = sem sessão. Espera o login e repete a mesma chamada, como se nada tivesse acontecido.
+  // As rotas /auth ficam de fora: nelas o 401 é a resposta normal (ex.: senha errada).
+  if (response.status === 401 && aoExpirar && !path.startsWith('/auth/')) {
+    await aoExpirar()
+    return requestJson<T>(path, init)
+  }
 
   if (!response.ok) {
     throw await criarErro(response)

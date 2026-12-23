@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router'
+import { Link, NavLink, Outlet } from 'react-router'
+import { useUsuario } from '../lib/sessao'
 
 // Moldura fixa de todas as telas: menu lateral à esquerda, conteúdo da página à direita.
 // <Outlet /> é o "buraco" onde o React Router encaixa a página da rota atual.
@@ -11,9 +12,12 @@ const MENU = [
 ]
 
 function Layout() {
+  const usuario = useUsuario()
+
   return (
     <div className="flex min-h-screen">
-      <aside className="flex w-58 shrink-0 flex-col bg-marinho text-marinho-texto">
+      {/* sticky + h-screen: o menu fica parado enquanto a página rola, com o "Sair" sempre à vista */}
+      <aside className="sticky top-0 flex h-screen w-58 shrink-0 flex-col overflow-y-auto bg-marinho text-marinho-texto">
         <div className="px-5 pt-6 pb-7">
           <img
             src="/logo-horizontal-claro.svg"
@@ -49,6 +53,18 @@ function Layout() {
             ),
           )}
         </nav>
+
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-marinho-claro px-6 py-4">
+          <span className="truncate" title={usuario.nome}>
+            {usuario.nome}
+          </span>
+          <Link
+            to="/sair"
+            className="shrink-0 rounded-md px-2 py-1 font-medium outline-none hover:bg-marinho-claro hover:text-white focus-visible:ring-2 focus-visible:ring-dourado"
+          >
+            Sair
+          </Link>
+        </div>
       </aside>
 
       <main className="min-w-0 flex-1 px-11 py-9">

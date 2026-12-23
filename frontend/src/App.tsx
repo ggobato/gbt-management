@@ -7,8 +7,10 @@ import {
   RouterProvider,
 } from 'react-router'
 import Layout from './components/Layout'
+import Sessao from './components/Sessao'
 import ClienteFormPage from './pages/ClienteFormPage'
 import ClientesPage from './pages/ClientesPage'
+import SairPage from './pages/SairPage'
 
 // Mapa de rotas: qual endereço mostra qual página.
 // Parecido com os @router.get(...) do FastAPI, só que para telas.
@@ -22,13 +24,19 @@ const router = createBrowserRouter(
       <Route path="clientes" element={<ClientesPage />} />
       <Route path="clientes/novo" element={<ClienteFormPage />} />
       <Route path="clientes/:id" element={<ClienteFormPage />} />
+      <Route path="sair" element={<SairPage />} />
       <Route path="*" element={<PaginaNaoEncontrada />} />
     </Route>,
   ),
 )
 
+// Sessao fica por fora de tudo: sem login, nenhuma tela do sistema chega a ser montada.
 function App() {
-  return <RouterProvider router={router} />
+  return (
+    <Sessao>
+      <RouterProvider router={router} />
+    </Sessao>
+  )
 }
 
 function PaginaNaoEncontrada() {

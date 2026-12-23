@@ -20,6 +20,8 @@ import {
 } from '../api/clientes'
 import { ApiError } from '../api/http'
 import { buscarEnderecoPorCep } from '../api/viacep'
+import Campo from '../components/Campo'
+import { classeCampo } from '../lib/estilos'
 import {
   digitosCep,
   formatarCep,
@@ -439,33 +441,6 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   )
 }
 
-type CampoProps = {
-  id: string
-  rotulo: string
-  erro?: string
-  dica?: string // texto cinza embaixo do campo; some quando há erro
-  obrigatorio?: boolean
-  className?: string
-  children: ReactNode
-}
-
-function Campo({ id, rotulo, erro, dica, obrigatorio = false, className = '', children }: CampoProps) {
-  return (
-    <div className={className}>
-      <label htmlFor={id} className="mb-1.5 block text-[13px] font-medium text-tinta">
-        {rotulo}
-        {obrigatorio && <span className="ml-1.5 font-normal text-suave">obrigatório</span>}
-      </label>
-      {children}
-      {erro ? (
-        <p className="mt-1 text-[12.5px] text-red-700">{erro}</p>
-      ) : (
-        dica && <p className="mt-1 text-[12.5px] text-apagado">{dica}</p>
-      )}
-    </div>
-  )
-}
-
 // ---------- Desativar / reativar ----------
 // Fica fora do <form>: não depende do botão "Salvar" e chama outra rota da API.
 
@@ -616,14 +591,6 @@ function Confirmacao({
       </div>
     </div>
   )
-}
-
-function classeCampo(erro?: string): string {
-  const base =
-    'w-full rounded-md border bg-white px-3 py-2 outline-none placeholder:text-apagado focus:ring-3'
-  return erro
-    ? `${base} border-red-400 focus:ring-red-100`
-    : `${base} border-linha focus:border-marinho/40 focus:ring-marinho/10`
 }
 
 export default ClienteFormPage
