@@ -6,7 +6,7 @@ The application aims to centralize customer information, order management, produ
 
 ## Project Status
 
-Under active development. The backend foundation and the customer management module are implemented, organized in a modular structure ready to receive new modules.
+Under active development. Customer management and user login are implemented in both the API and the web interface. Order management is the next module.
 
 ## Technology Stack
 
@@ -18,10 +18,19 @@ Under active development. The backend foundation and the customer management mod
 - Pydantic
 - Uvicorn
 
-### Frontend (planned)
-The frontend stack is still being defined. The main goals are a simple interface for daily operations and clear financial dashboards.
+### Frontend
+- React and TypeScript
+- Vite
+- Tailwind CSS
+- React Router
 
 ## Current Features
+
+### Authentication
+- Login and logout with server-side sessions (7 days)
+- All customer routes require login
+- Passwords hashed with scrypt; session tokens stored only as hashes
+- Command-line script to create users, change passwords and deactivate users
 
 ### Customers
 - Customer registration
@@ -29,6 +38,8 @@ The frontend stack is still being defined. The main goals are a simple interface
 - Customer retrieval by ID
 - Partial customer updates
 - Customer deactivation and reactivation (soft delete)
+- Customer search by name, contact, email or city
+- Address autofill by CEP (ViaCEP)
 
 ### General
 - Input validation (CNPJ, CEP, UF and email format)
@@ -43,24 +54,28 @@ The frontend stack is still being defined. The main goals are a simple interface
 gbt-management/
 ├── backend/
 │   ├── app/
-│   │   ├── crud/
-│   │   │   ├── __init__.py
-│   │   │   └── clientes.py
-│   │   ├── routers/
-│   │   │   ├── __init__.py
-│   │   │   └── clientes.py
-│   │   ├── schemas/
-│   │   │   ├── __init__.py
-│   │   │   └── clientes.py
-│   │   ├── __init__.py
+│   │   ├── crud/            # clientes, sessoes, usuarios
+│   │   ├── routers/         # auth, clientes
+│   │   ├── schemas/         # auth, clientes
 │   │   ├── database.py
-│   │   └── main.py
+│   │   ├── dependencias.py
+│   │   ├── main.py
+│   │   └── seguranca.py
+│   ├── gerenciar_usuarios.py
 │   └── requirements.txt
 ├── database/
 │   ├── migrations/
-│   │   └── 001_clientes.sql
+│   │   ├── 001_clientes.sql
+│   │   └── 002_sessoes.sql
 │   ├── migrar.py
 │   └── schema.sql
+├── frontend/
+│   ├── public/
+│   └── src/
+│       ├── api/             # calls to the backend
+│       ├── components/      # shared parts (layout, session, form field)
+│       ├── lib/             # formatting, styles and session context
+│       └── pages/           # one file per screen
 ├── .gitignore
 └── README.md
 ```
@@ -85,6 +100,8 @@ request → main.py → routers/ → crud/ → database.py → SQLite
 
 Adding a new module means creating one file in each layer (for example `schemas/pedidos.py`, `routers/pedidos.py` and `crud/pedidos.py`) and registering the router in `main.py`.
 
+`seguranca.py` hashes passwords and session tokens. `dependencias.py` holds `usuario_logado`, the dependency that rejects requests without a valid session. New modules are protected by adding it when the router is registered in `main.py`.
+
 ### Database Files
 
 | File | Purpose |
@@ -100,6 +117,7 @@ Adding a new module means creating one file in each layer (for example `schemas/
 - Python 3.12
 - Git
 - SQLite 3.37 or newer
+- Node.js 22.12 or newer
 
 ### Clone the repository
 
@@ -119,6 +137,10 @@ python -m venv .venv
 
 ```bash
 python -m pip install -r backend/requirements.txt
+```
+
+```bash
+npm --prefix frontend install
 ```
 
 ### Initialize the database
@@ -143,6 +165,22 @@ The API will be available at:
 - Swagger UI: http://127.0.0.1:8000/docs
 - ReDoc: http://127.0.0.1:8000/redoc
 
+### Create a user
+
+```bash
+python backend/gerenciar_usuarios.py
+```
+
+Choose option 2. The same script lists users, changes passwords and activates or deactivates users.
+
+In another terminal, start the web interface:
+
+```bash
+npm --prefix frontend run dev
+```
+
+Then open http://localhost:5173.
+
 ## API Endpoints
 
 ### General
@@ -151,6 +189,16 @@ The API will be available at:
 |---|---|---|
 | GET | `/` | API root |
 | GET | `/health` | Health check (API and database connection) |
+
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/auth/login` | Log in and receive the session cookie |
+| POST | `/auth/logout` | End the current session |
+| GET | `/auth/eu` | Return the logged-in user |
+
+All `/clientes` routes return 401 without a valid session.
 
 ### Customers
 
@@ -183,18 +231,18 @@ Customer deletion is implemented as soft deletion (`ativo = 0`) to preserve hist
 - [x] Backend initialization
 - [x] Customer CRUD API
 - [x] Backend architecture refactoring
-- [ ] Frontend development (customer preview first)
+- [X] Database migrations
+- [x] Customer screens (web interface)
+- [x] User login
+- [x] Customer search
 - [ ] Order management
 - [ ] Financial management (payments and receivables)
 - [ ] Financial dashboards
 - [ ] Backup and recovery
 - [ ] Local network deployment
-- [ ] Authentication and authorization
-- [ ] Customer search
 - [ ] Customer attachments
 - [ ] Production management
 - [ ] Delivery management
-- [X] Database migrations
 - [ ] Automated testing
 - [ ] SQLAlchemy ORM integration (postponed: raw SQL for now)
 
@@ -223,4 +271,4 @@ Actual business records, local databases, confidential documents, credentials an
 
 ## Development Status Notice
 
-This application is under development and is not yet intended for production use. Authentication, backups and deployment security are planned for future development stages.
+This application is under development and is not yet intended for production use. Automated backups and deployment security are planned for future development stages.
