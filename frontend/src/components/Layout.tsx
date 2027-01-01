@@ -7,7 +7,7 @@ import { useUsuario } from '../lib/sessao'
 
 const MENU = [
   { rota: '/clientes', nome: 'Clientes', pronto: true },
-  { rota: '/pedidos', nome: 'Pedidos', pronto: false },
+  { rota: '/pedidos', nome: 'Pedidos', pronto: true },
   { rota: '/financeiro', nome: 'Financeiro', pronto: false },
 ]
 

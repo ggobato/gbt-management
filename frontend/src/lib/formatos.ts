@@ -59,3 +59,42 @@ export function formatarTelefone(valor: string): string {
   const corte = numero.length === 9 ? 5 : 4
   return `(${ddd}) ${numero.slice(0, corte)}-${numero.slice(corte)}`
 }
+
+// ---------- Valores que vêm da API, só para mostrar ----------
+
+const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const NUMERO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 })
+
+// 1271460 -> "R$ 12.714,60"
+export function formatarReais(centavos: number): string {
+  return REAIS.format(centavos / 100)
+}
+
+// 254450 -> "254,45 m"
+export function formatarMetros(milesimos: number): string {
+  return `${NUMERO.format(milesimos / 1000)} m`
+}
+
+// 1254 -> "1.254"
+export function formatarNumero(valor: number): string {
+  return NUMERO.format(valor)
+}
+
+// "2026-12-04" -> "04/12/2026". Só troca a ordem do texto:
+// passar por new Date() poderia mudar o dia por causa do fuso horário.
+export function formatarData(data: string | null): string {
+  return data === null ? '—' : data.split('-').reverse().join('/')
+}
+
+// "2027-01-01 14:20:44" -> "01/01/2027, 11:20". O banco guarda em UTC; aqui vira o horário do computador.
+export function formatarDataHora(momento: string): string {
+  return new Date(`${momento.replace(' ', 'T')}Z`).toLocaleString('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  })
+}
+
+// "São José" -> "sao jose": para buscar sem diferenciar maiúsculas nem acentos.
+export function normalizar(texto: string): string {
+  return texto.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+}

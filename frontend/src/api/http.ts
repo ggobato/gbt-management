@@ -22,24 +22,41 @@ export function definirAoExpirar(funcao: (() => Promise<void>) | null) {
 }
 
 export async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await requisitar(path, init)
+  return response.json() as Promise<T>
+}
+
+// Para baixar arquivos: devolve o conteúdo bruto em vez de JSON.
+export async function requestBlob(path: string): Promise<Blob> {
+  const response = await requisitar(path)
+  return response.blob()
+}
+
+async function requisitar(path: string, init?: RequestInit): Promise<Response> {
+  // Com arquivo (FormData), quem define o Content-Type é o navegador.
+  const headers = init?.body instanceof FormData ? undefined : { 'Content-Type': 'application/json' }
+
   // O "/api" na frente é o que faz o proxy do Vite repassar para o FastAPI.
-  const response = await fetch(`/api${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
-  })
+  const response = await fetch(`/api${path}`, { headers, ...init })
 
   // 401 = sem sessão. Espera o login e repete a mesma chamada, como se nada tivesse acontecido.
   // As rotas /auth ficam de fora: nelas o 401 é a resposta normal (ex.: senha errada).
   if (response.status === 401 && aoExpirar && !path.startsWith('/auth/')) {
     await aoExpirar()
-    return requestJson<T>(path, init)
+    return requisitar(path, init)
   }
 
   if (!response.ok) {
     throw await criarErro(response)
   }
 
-  return response.json() as Promise<T>
+  return response
+}
+
+// Texto para mostrar na tela. Se não veio resposta da API, o fetch falha com um erro em inglês.
+export function mensagemDeErro(erro: unknown): string {
+  if (erro instanceof ApiError) return erro.message
+  return 'Não foi possível falar com a API. Confira se o backend está rodando.'
 }
 
 // Formato de cada erro de validação que o Pydantic devolve no 422.

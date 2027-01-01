@@ -10,6 +10,9 @@ import Layout from './components/Layout'
 import Sessao from './components/Sessao'
 import ClienteFormPage from './pages/ClienteFormPage'
 import ClientesPage from './pages/ClientesPage'
+import ImportarPedidoPage from './pages/ImportarPedidoPage'
+import PedidoPage from './pages/PedidoPage'
+import PedidosPage from './pages/PedidosPage'
 import SairPage from './pages/SairPage'
 
 // Mapa de rotas: qual endereço mostra qual página.
@@ -24,6 +27,9 @@ const router = createBrowserRouter(
       <Route path="clientes" element={<ClientesPage />} />
       <Route path="clientes/novo" element={<ClienteFormPage />} />
       <Route path="clientes/:id" element={<ClienteFormPage />} />
+      <Route path="pedidos" element={<PedidosPage />} />
+      <Route path="pedidos/importar" element={<ImportarPedidoPage />} />
+      <Route path="pedidos/:id" element={<PedidoPage />} />
       <Route path="sair" element={<SairPage />} />
       <Route path="*" element={<PaginaNaoEncontrada />} />
     </Route>,
