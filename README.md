@@ -6,7 +6,7 @@ The application aims to centralize customer information, order management, produ
 
 ## Project Status
 
-Under active development. Customer management and user login are implemented in both the API and the web interface. Order management is the next module.
+Under active development. Customer management, user login and order import are implemented in both the API and the web interface. Financial management of each order is the next module.
 
 ## Technology Stack
 
@@ -17,6 +17,7 @@ Under active development. Customer management and user login are implemented in 
 - SQLite
 - Pydantic
 - Uvicorn
+- openpyxl (order spreadsheets)
 
 ### Frontend
 - React and TypeScript
@@ -28,7 +29,7 @@ Under active development. Customer management and user login are implemented in 
 
 ### Authentication
 - Login and logout with server-side sessions (7 days)
-- All customer routes require login
+- All customer and order routes require login
 - Passwords hashed with scrypt; session tokens stored only as hashes
 - Command-line script to create users, change passwords and deactivate users
 
@@ -40,6 +41,16 @@ Under active development. Customer management and user login are implemented in 
 - Customer deactivation and reactivation (soft delete)
 - Customer search by name, contact, email or city
 - Address autofill by CEP (ViaCEP)
+
+### Orders
+- Order import from the company's Excel template
+- Review before saving: errors block the import, warnings do not
+- Customer suggested by code or CNPJ
+- Order listing with search by order number or customer
+- Order details: items, sizes, embroidery and prints, installments and amounts received
+- Download of the imported spreadsheet
+- Order cancellation (kept in the database, installments canceled and payments reversed)
+- Orders listed on the customer page
 
 ### General
 - Input validation (CNPJ, CEP, UF and email format)
@@ -54,14 +65,17 @@ Under active development. Customer management and user login are implemented in 
 gbt-management/
 ├── backend/
 │   ├── app/
-│   │   ├── crud/            # clientes, sessoes, usuarios
-│   │   ├── routers/         # auth, clientes
+│   │   ├── crud/            # clientes, pedidos, sessoes, usuarios
+│   │   ├── routers/         # auth, clientes, pedidos
 │   │   ├── schemas/         # auth, clientes
 │   │   ├── database.py
 │   │   ├── dependencias.py
+│   │   ├── importar.py
+│   │   ├── leitor_planilha.py
 │   │   ├── main.py
 │   │   └── seguranca.py
 │   ├── gerenciar_usuarios.py
+│   ├── ler_planilha.py
 │   └── requirements.txt
 ├── database/
 │   ├── migrations/
@@ -74,7 +88,7 @@ gbt-management/
 │   ├── public/
 │   └── src/
 │       ├── api/             # calls to the backend
-│       ├── components/      # shared parts (layout, session, form field)
+│       ├── components/      # shared parts (layout, session, form field, order details)
 │       ├── lib/             # formatting, styles and session context
 │       └── pages/           # one file per screen
 ├── .gitignore
@@ -99,9 +113,11 @@ request → main.py → routers/ → crud/ → database.py → SQLite
 
 `main.py` only creates the application and registers the routers. `database.py` creates the SQLite connection and enables foreign keys on every connection.
 
-Adding a new module means creating one file in each layer (for example `schemas/pedidos.py`, `routers/pedidos.py` and `crud/pedidos.py`) and registering the router in `main.py`.
+Adding a new module means creating one file in each layer (for example `schemas/clientes.py`, `routers/clientes.py` and `crud/clientes.py`) and registering the router in `main.py`.
 
 `seguranca.py` hashes passwords and session tokens. `dependencias.py` holds `usuario_logado`, the dependency that rejects requests without a valid session. New modules are protected by adding it when the router is registered in `main.py`.
+
+Orders have no file in `schemas/`, because their data comes from a spreadsheet instead of JSON. `leitor_planilha.py` reads the Excel file and lists errors and warnings. `importar.py` checks the result against the database (customer, repeated order number, payment method) before `crud/pedidos.py` saves everything in one transaction.
 
 ### Database Files
 
@@ -199,7 +215,7 @@ Then open http://localhost:5173.
 | POST | `/auth/logout` | End the current session |
 | GET | `/auth/eu` | Return the logged-in user |
 
-All `/clientes` routes return 401 without a valid session.
+All `/clientes` and `/pedidos` routes return 401 without a valid session.
 
 ### Customers
 
@@ -213,6 +229,25 @@ All `/clientes` routes return 401 without a valid session.
 | PATCH | `/clientes/{cliente_id}/reativar` | Reactivate a customer |
 
 Customer deletion is implemented as soft deletion (`ativo = 0`) to preserve historical business relationships.
+
+### Orders
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/pedidos` | List orders (`?cliente_id=1` for one customer, `?incluir_cancelados=true` to include canceled ones) |
+| POST | `/pedidos/conferir` | Read a spreadsheet and return its data, errors, warnings and suggested customer, without saving |
+| POST | `/pedidos` | Import a spreadsheet for the chosen customer |
+| GET | `/pedidos/{pedido_id}` | Retrieve a complete order |
+| GET | `/pedidos/{pedido_id}/planilha` | Download the imported spreadsheet |
+| POST | `/pedidos/{pedido_id}/cancelar` | Cancel an order |
+
+Imported spreadsheets are stored in `anexos/pedidos/`, outside version control. The file limit is 5 MB.
+
+To check a spreadsheet in the terminal, without saving anything:
+
+```bash
+python backend/ler_planilha.py path/to/order.xlsx
+```
 
 ### Validation Rules
 
@@ -236,7 +271,7 @@ Customer deletion is implemented as soft deletion (`ativo = 0`) to preserve hist
 - [x] Customer screens (web interface)
 - [x] User login
 - [x] Customer search
-- [ ] Order management
+- [x] Order import and order screens
 - [ ] Financial management (payments and receivables)
 - [ ] Financial dashboards
 - [ ] Backup and recovery
