@@ -166,3 +166,5 @@ def buscar_por_cnpj(cnpj: str) -> dict | None:
 
     if cliente is None:
         return None
+
+    return dict(cliente)
