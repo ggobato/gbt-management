@@ -66,7 +66,8 @@ gbt-management/
 ├── database/
 │   ├── migrations/
 │   │   ├── 001_clientes.sql
-│   │   └── 002_sessoes.sql
+│   │   ├── 002_sessoes.sql
+│   │   └── 003_pedidos.sql
 │   ├── migrar.py
 │   └── schema.sql
 ├── frontend/
@@ -107,7 +108,7 @@ Adding a new module means creating one file in each layer (for example `schemas/
 | File | Purpose |
 |---|---|
 | `migrations/` | Numbered SQL files, applied in order. Never edit one after it has been applied |
-| `schema.sql` | Full reference schema for the finished system (40 tables). New modules are brought into the working database from it step by step |
+| `schema.sql` | Full reference schema for the finished system (39 tables). New modules are brought into the working database from it step by step |
 | `migrar.py` | Applies pending migrations to the database |
 
 ## Getting Started

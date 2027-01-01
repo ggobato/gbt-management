@@ -1,5 +1,6 @@
 -- GESTAO DE UNIFORMES | SQLite | esquema fisico candidato v0.1
 -- Fonte: DER_Gestao_Uniformes.dbml (40 tabelas / 64 FKs).
+-- Ajustado depois do DER para acompanhar as migrations: 39 tabelas.
 -- Requer SQLite >= 3.37.0 (STRICT). Executar somente em banco NOVO de teste.
 -- Nao e migracao de banco existente. Sem dados iniciais, API ou interface.
 -- Dinheiro: centavos; quantidades fracionarias: milesimos da unidade;
@@ -84,86 +85,70 @@ CREATE INDEX idx_clientes_anexos_cliente_id ON clientes_anexos (cliente_id);
 -- 02 | Catalogos e pedidos
 -- ======================================================================
 
-CREATE TABLE modelos_uniforme (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT NOT NULL UNIQUE CHECK (length(trim(nome)) > 0),
-    descricao TEXT CHECK (length(trim(descricao)) > 0),
-    ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))
-) STRICT;
-
-
-CREATE TABLE grades_tamanho (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    nome TEXT NOT NULL UNIQUE CHECK (length(trim(nome)) > 0),
-    descricao TEXT CHECK (length(trim(descricao)) > 0),
-    ativo INTEGER NOT NULL DEFAULT 1 CHECK (ativo IN (0, 1))
-) STRICT;
-
-
-CREATE TABLE tamanhos_grade (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    grade_id INTEGER NOT NULL,
-    rotulo TEXT NOT NULL CHECK (length(trim(rotulo)) > 0),
-    ordem INTEGER NOT NULL CHECK (ordem >= 0),
-    UNIQUE (grade_id, rotulo),
-    UNIQUE (grade_id, ordem),
-    FOREIGN KEY (grade_id) REFERENCES grades_tamanho (id) ON DELETE RESTRICT ON UPDATE RESTRICT
-) STRICT;
-
-
 CREATE TABLE pedidos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     cliente_id INTEGER NOT NULL,
-    numero TEXT NOT NULL UNIQUE,
-    data_aprovacao TEXT NOT NULL,
+    usuario_id INTEGER NOT NULL,
+    numero_op TEXT NOT NULL CHECK (length(trim(numero_op)) > 0),
+    numero_orcamento TEXT,
+    data_pedido TEXT NOT NULL,
     entrega_prevista TEXT,
-    status TEXT NOT NULL CHECK (length(trim(status)) > 0),
-    liberado_em TEXT,
-    concluido_em TEXT,
+    contato TEXT,
+    telefone TEXT,
+    vendedor TEXT,
     observacoes TEXT,
+    cancelado_em TEXT,
     criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     atualizado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (cliente_id) REFERENCES clientes (id) ON DELETE RESTRICT ON UPDATE RESTRICT
+    FOREIGN KEY (cliente_id) REFERENCES clientes (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+    FOREIGN KEY (usuario_id) REFERENCES usuarios (id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) STRICT;
 
 CREATE INDEX idx_pedidos_cliente_id ON pedidos (cliente_id);
+CREATE INDEX idx_pedidos_usuario_id ON pedidos (usuario_id);
+CREATE UNIQUE INDEX idx_pedidos_numero_op ON pedidos (numero_op) WHERE cancelado_em IS NULL;
 
 CREATE TABLE itens_pedido (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     pedido_id INTEGER NOT NULL,
-    modelo_id INTEGER NOT NULL,
-    grade_id INTEGER NOT NULL,
-    modelo_snapshot TEXT NOT NULL CHECK (length(trim(modelo_snapshot)) > 0),
-    genero TEXT NOT NULL CHECK (genero IN ('masculino', 'feminino', 'unissex')) CHECK (length(trim(genero)) > 0),
-    cor TEXT,
+    numero INTEGER NOT NULL CHECK (numero > 0),
+    modelo TEXT NOT NULL CHECK (length(trim(modelo)) > 0),
+    genero TEXT NOT NULL CHECK (genero IN ('masculino', 'feminino', 'unissex')),
     tecido TEXT,
-    modelagem TEXT,
-    manga TEXT,
+    cor_principal TEXT,
+    cores_secundarias TEXT,
     gola TEXT,
+    manga TEXT,
+    aviamentos TEXT,
     detalhes TEXT,
+    tecido_por_peca_milesimos INTEGER CHECK (tecido_por_peca_milesimos > 0),
     quantidade INTEGER NOT NULL CHECK (quantidade > 0),
     preco_unit_centavos INTEGER NOT NULL CHECK (preco_unit_centavos >= 0),
-    FOREIGN KEY (pedido_id) REFERENCES pedidos (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
-    FOREIGN KEY (modelo_id) REFERENCES modelos_uniforme (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
-    FOREIGN KEY (grade_id) REFERENCES grades_tamanho (id) ON DELETE RESTRICT ON UPDATE RESTRICT
+    UNIQUE (pedido_id, numero),
+    FOREIGN KEY (pedido_id) REFERENCES pedidos (id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) STRICT;
-
-CREATE INDEX idx_itens_pedido_pedido_id ON itens_pedido (pedido_id);
-CREATE INDEX idx_itens_pedido_modelo_id ON itens_pedido (modelo_id);
-CREATE INDEX idx_itens_pedido_grade_id ON itens_pedido (grade_id);
 
 CREATE TABLE tamanhos_item (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id INTEGER NOT NULL,
-    tamanho_id INTEGER NOT NULL,
-    rotulo_snapshot TEXT NOT NULL CHECK (length(trim(rotulo_snapshot)) > 0),
-    quantidade INTEGER NOT NULL CHECK (quantidade >= 0),
-    UNIQUE (item_id, tamanho_id),
-    FOREIGN KEY (item_id) REFERENCES itens_pedido (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
-    FOREIGN KEY (tamanho_id) REFERENCES tamanhos_grade (id) ON DELETE RESTRICT ON UPDATE RESTRICT
+    tamanho TEXT NOT NULL CHECK (length(trim(tamanho)) > 0),
+    ordem INTEGER NOT NULL CHECK (ordem > 0),
+    quantidade INTEGER NOT NULL CHECK (quantidade > 0),
+    UNIQUE (item_id, tamanho),
+    FOREIGN KEY (item_id) REFERENCES itens_pedido (id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) STRICT;
 
-CREATE INDEX idx_tamanhos_item_tamanho_id ON tamanhos_item (tamanho_id);
+CREATE TABLE personalizacoes_item (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    item_id INTEGER NOT NULL,
+    tipo TEXT NOT NULL CHECK (tipo IN ('bordado', 'estampa', 'sublimacao')),
+    arte TEXT NOT NULL CHECK (length(trim(arte)) > 0),
+    local TEXT NOT NULL CHECK (length(trim(local)) > 0),
+    detalhes TEXT,
+    FOREIGN KEY (item_id) REFERENCES itens_pedido (id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) STRICT;
+
+CREATE INDEX idx_personalizacoes_item_item_id ON personalizacoes_item (item_id);
 
 CREATE TABLE pedidos_anexos (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -268,6 +253,7 @@ CREATE TABLE recebimentos (
     valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0),
     data TEXT NOT NULL,
     referencia TEXT CHECK (length(trim(referencia)) > 0),
+    criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     estornado_em TEXT,
     motivo_estorno TEXT,
     FOREIGN KEY (parcela_id) REFERENCES parcelas_receber (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
