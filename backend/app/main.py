@@ -3,7 +3,7 @@ from sqlalchemy import text
 
 from .database import engine
 from .dependencias import usuario_logado
-from .routers import auth, clientes
+from .routers import auth, clientes, pedidos
 
 app = FastAPI(
     title="Gestão de Uniformes API",
@@ -13,6 +13,7 @@ app = FastAPI(
 
 app.include_router(auth.router)
 app.include_router(clientes.router, dependencies=[Depends(usuario_logado)])
+app.include_router(pedidos.router, dependencies=[Depends(usuario_logado)])
 
 @app.get("/")
 def root():

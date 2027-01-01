@@ -151,3 +151,18 @@ def definir_ativo(cliente_id: int, ativo: bool) -> dict | None:
         return None
 
     return dict(cliente)
+
+
+def buscar_por_cnpj(cnpj: str) -> dict | None:
+    query = text("""
+        SELECT *
+        FROM clientes
+        WHERE cnpj = :cnpj
+    """)
+
+    with engine.connect() as conn:
+        result = conn.execute(query, {"cnpj": cnpj})
+        cliente = result.mappings().one_or_none()
+
+    if cliente is None:
+        return None
